@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Evaluación Diagnóstica de Competencias para la Vida</title>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-
 <style>
 /* ==========================
    ESTILOS GENERALES
@@ -121,12 +119,11 @@ button:hover{
 }
 
 .btn-download {
-    background: #27ae60;
-    margin-top: 15px;
+    background:#27ae60;
+    margin-top:15px;
 }
-
 .btn-download:hover {
-    background: #219150;
+    background:#219653;
 }
 
 #error{
@@ -149,10 +146,12 @@ button:hover{
 }
 
 .student-name{
-    font-size:20px;
+    font-size:22px;
     font-weight:700;
     color:#1d4e89;
     margin-bottom:15px;
+    border-bottom: 2px solid #1d4e89;
+    padding-bottom: 5px;
 }
 
 .global-bar-container,
@@ -195,6 +194,25 @@ button:hover{
     color:#555;
 }
 
+.personality-section {
+    margin-top: 25px;
+    background: #f4f6f9;
+    padding: 18px;
+    border-radius: 12px;
+    border-left: 5px solid #7f8c8d;
+}
+
+.personality-section h3 {
+    color: #2c3e50;
+    margin-bottom: 10px;
+}
+
+.personality-item {
+    margin-bottom: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
 .recommendations{
     margin-top:25px;
     background:#fff8e8;
@@ -229,6 +247,48 @@ button:hover{
         flex-direction:column;
     }
 }
+
+/* =====================================================
+   ESTILOS PARA CONFIGURACIÓN DE IMPRESIÓN / PDF
+===================================================== */
+@media print {
+    body {
+        background: none;
+        color: #000;
+        padding: 0;
+    }
+    .container {
+        max-width: 100%;
+    }
+    .card {
+        box-shadow: none;
+        padding: 0;
+    }
+    /* Ocultar elementos del cuestionario al imprimir */
+    #studentName, label[for="studentName"], .instructions, #questions, button, .subtitle, h1:not(.print-title) {
+        display: none !important;
+    }
+    input[type=text] {
+        display: none !important;
+    }
+    #results {
+        display: block !important;
+    }
+    .result-card {
+        border: none;
+        background: none;
+        padding: 0;
+    }
+    .bar-container, .global-bar-container {
+        border: 1px solid #000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .bar, .global-bar {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
 </style>
 </head>
 
@@ -237,29 +297,29 @@ button:hover{
 <div class="container">
 <div class="card">
 
-<h1>Evaluación Diagnóstica de Competencias para la Vida</h1>
+<h1 id="mainTitle">Evaluación Diagnóstica de Competencias para la Vida</h1>
 
 <p class="subtitle">
 Instrumento de autoevaluación para estudiantes de enseñanza media y educación superior inicial.
 </p>
 
-<label>Nombre del estudiante</label>
+<label for="studentName">Nombre del estudiante</label>
 <input type="text" id="studentName" placeholder="Ingrese su nombre">
 
 <div class="instructions">
 <strong>Instrucciones:</strong><br>
-Lea cada afirmación y seleccione la alternativa que mejor represente su comportamiento habitual.
+Lea cada afirmación y seleccione la alternativa que mejor represente su comportamiento habitual o forma de ser.
 <br><br>
-1 = Nunca &nbsp;&nbsp;
-2 = Rara vez &nbsp;&nbsp;
-3 = A veces &nbsp;&nbsp;
-4 = Frecuentemente &nbsp;&nbsp;
-5 = Siempre
+1 = Nunca / Totalmente en desacuerdo &nbsp;&nbsp;
+2 = Rara vez / En desacuerdo &nbsp;&nbsp;
+3 = A veces / Neutral &nbsp;&nbsp;
+4 = Frecuentemente / De acuerdo &nbsp;&nbsp;
+5 = Siempre / Totalmente de acuerdo
 </div>
 
 <div id="questions"></div>
 
-<button onclick="calculateResults()">Obtener Resultados</button>
+<button id="btnCalculate" onclick="calculateResults()">Obtener Resultados</button>
 
 <div id="error"></div>
 
@@ -269,7 +329,7 @@ Lea cada afirmación y seleccione la alternativa que mejor represente su comport
         <div class="student-name" id="studentResult"></div>
 
         <div class="summary">
-            <strong>Desempeño Global</strong>
+            <strong>Desempeño Global de Competencias</strong>
             <div class="global-bar-container">
                 <div class="global-bar" id="globalBar"></div>
             </div>
@@ -278,14 +338,19 @@ Lea cada afirmación y seleccione la alternativa que mejor represente su comport
 
         <div id="areasContainer"></div>
 
+        <div class="personality-section">
+            <h3>Perfil y Rasgos de Personalidad</h3>
+            <div id="personalityContainer"></div>
+        </div>
+
         <div class="recommendations">
             <h3>Recomendaciones Personalizadas</h3>
             <ul id="recommendationsList"></ul>
         </div>
 
         <div id="motivation"></div>
-
-        <button class="btn-download" onclick="downloadPDF()">Descargar Reporte en PDF</button>
+        
+        <button class="btn-download" onclick="window.print()">Descargar Reporte en PDF</button>
 
     </div>
 </div>
@@ -296,41 +361,167 @@ Lea cada afirmación y seleccione la alternativa que mejor represente su comport
 <script>
 
 /* =====================================================
-   BANCO DE PREGUNTAS (30)
+   BANCO DE PREGUNTAS (30 Iniciales + 6 de Personalidad)
 ===================================================== */
 
 const questions = [
-{ text:"Expreso mis ideas de manera clara cuando participo en clases o trabajos grupales.", dimension:"Comunicación y Relaciones Sociales" },
-{ text:"Organizo mis tareas para cumplir con los plazos establecidos.", dimension:"Autogestión y Responsabilidad" },
-{ text:"Cuando enfrento una dificultad, mantengo la calma para buscar soluciones.", dimension:"Inteligencia Emocional y Resiliencia" },
-{ text:"Analizo distintas opciones antes de tomar decisiones importantes.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
-{ text:"Tengo metas personales o académicas definidas para los próximos años.", dimension:"Autonomía y Futuro" },
-{ text:"Escucho con atención cuando otras personas expresan sus opiniones.", dimension:"Comunicación y Relaciones Sociales" },
-{ text:"Cumplo los compromisos que asumo en actividades académicas o personales.", dimension:"Autogestión y Responsabilidad" },
-{ text:"Reconozco cómo me siento y puedo identificar las causas de mis emociones.", dimension:"Inteligencia Emocional y Resiliencia" },
-{ text:"Busco información confiable antes de formar una opinión sobre un tema.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
-{ text:"Tomo iniciativas para avanzar hacia mis objetivos sin esperar que otros me lo indiquen.", dimension:"Autonomía y Futuro" },
-{ text:"Me relaciono de forma respetuosa con personas que piensan diferente a mí.", dimension:"Comunicación y Relaciones Sociales" },
-{ text:"Planifico mi tiempo para equilibrar estudio, descanso y otras actividades.", dimension:"Autogestión y Responsabilidad" },
-{ text:"Me recupero relativamente rápido después de una experiencia frustrante.", dimension:"Inteligencia Emocional y Resiliencia" },
-{ text:"Evalúo las consecuencias posibles de mis decisiones antes de actuar.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
-{ text:"Busco oportunidades para aprender habilidades útiles para mi futuro.", dimension:"Autonomía y Futuro" },
-{ text:"Puedo pedir ayuda de manera adecuada cuando la necesito.", dimension:"Comunicación y Relaciones Sociales" },
-{ text:"Mantengo hábitos que favorecen mi rendimiento académico o personal.", dimension:"Autogestión y Responsabilidad" },
-{ text:"Soy capaz de adaptarme cuando ocurren cambios inesperados.", dimension:"Inteligencia Emocional y Resiliencia" },
-{ text:"Comparo diferentes puntos de vista antes de llegar a una conclusión.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
-{ text:"Investigo opciones de estudio, formación o trabajo que podrían interesarme.", dimension:"Autonomía y Futuro" },
-{ text:"Colaboro activamente cuando trabajo en equipo.", dimension:"Comunicación y Relaciones Sociales" },
-{ text:"Reviso mis responsabilidades para asegurarme de no olvidar tareas importantes.", dimension:"Autogestión y Responsabilidad" },
-{ text:"Manejo mis emociones sin reaccionar impulsivamente en la mayoría de las situaciones.", dimension:"Inteligencia Emocional y Resiliencia" },
-{ text:"Identifico posibles errores o debilidades en una idea o propuesta.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
-{ text:"Me siento responsable de construir mi propio proyecto de vida.", dimension:"Autonomía y Futuro" },
-{ text:"Participo de manera constructiva en conversaciones grupales.", dimension:"Comunicación y Relaciones Sociales" },
-{ text:"Persisto en mis tareas incluso cuando requieren esfuerzo adicional.", dimension:"Autogestión y Responsabilidad" },
-{ text:"Aprendo de mis errores para afrontar mejor situaciones futuras.", dimension:"Inteligencia Emocional y Resiliencia" },
-{ text:"Reflexiono sobre la información recibida antes de aceptarla como verdadera.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
-{ text:"Tomo decisiones que favorecen mis metas de largo plazo.", dimension:"Autonomía y Futuro" }
+{
+text:"Expreso mis ideas de manera clara cuando participo en clases o trabajos grupales.",
+dimension:"Comunicación y Relaciones Sociales"
+},
+{
+text:"Organizo mis tareas para cumplir con los plazos establecidos.",
+dimension:"Autogestión y Responsabilidad"
+},
+{
+text:"Cuando enfrento una dificultad, mantengo la calma para buscar soluciones.",
+dimension:"Inteligencia Emocional y Resiliencia"
+},
+{
+text:"Analizo distintas opciones antes de tomar decisiones importantes.",
+dimension:"Pensamiento Crítico y Toma de Decisiones"
+},
+{
+text:"Tengo metas personales o académicas definidas para los próximos años.",
+dimension:"Autonomía y Futuro"
+},
+{
+text:"Escucho con atención cuando otras personas expresan sus opiniones.",
+dimension:"Comunicación y Relaciones Sociales"
+},
+{
+text:"Cumplo los compromisos que asumo en actividades académicas o personales.",
+dimension:"Autogestión y Responsabilidad"
+},
+{
+text:"Reconozco cómo me siento y puedo identificar las causas de mis emociones.",
+dimension:"Inteligencia Emocional y Resiliencia"
+},
+{
+text:"Busco información confiable antes de formar una opinión sobre un tema.",
+dimension:"Pensamiento Crítico y Toma de Decisiones"
+},
+{
+text:"Tomo iniciativas para avanzar hacia mis objetivos sin esperar que otros me lo indiquen.",
+dimension:"Autonomía y Futuro"
+},
+{
+text:"Me relaciono de forma respetuosa con personas que piensan diferente a mí.",
+dimension:"Comunicación y Relaciones Sociales"
+},
+{
+text:"Planifico mi tiempo para equilibrar estudio, descanso y otras actividades.",
+dimension:"Autogestión y Responsabilidad"
+},
+{
+text:"Me recupero relativamente rápido después de una experiencia frustrante.",
+dimension:"Inteligencia Emocional y Resiliencia"
+},
+{
+text:"Evalúo las consecuencias posibles de mis decisiones antes de actuar.",
+dimension:"Pensamiento Crítico y Toma de Decisiones"
+},
+{
+text:"Busco oportunidades para aprender habilidades útiles para mi futuro.",
+dimension:"Autonomía y Futuro"
+},
+{
+text:"Puedo pedir ayuda de manera adecuada cuando la necesito.",
+dimension:"Comunicación y Relaciones Sociales"
+},
+{
+text:"Mantengo hábitos que favorecen mi rendimiento académico o personal.",
+dimension:"Autogestión y Responsabilidad"
+},
+{
+text:"Soy capaz de adaptarme cuando ocurren cambios inesperados.",
+dimension:"Inteligencia Emocional y Resiliencia"
+},
+{
+text:"Comparo diferentes puntos de vista antes de llegar a una conclusión.",
+dimension:"Pensamiento Crítico y Toma de Decisiones"
+},
+{
+text:"Investigo opciones de estudio, formación o trabajo que podrían interesarme.",
+dimension:"Autonomía y Futuro"
+},
+{
+text:"Colaboro activamente cuando trabajo en equipo.",
+dimension:"Comunicación y Relaciones Sociales"
+},
+{
+text:"Reviso mis responsabilidades para asegurarme de no olvidar tareas importantes.",
+dimension:"Autogestión y Responsabilidad"
+},
+{
+text:"Manejo mis emociones sin reaccionar impulsivamente en la mayoría de las situaciones.",
+dimension:"Inteligencia Emocional y Resiliencia"
+},
+{
+text:"Identifico posibles errores o debilidades en una idea o propuesta.",
+dimension:"Pensamiento Crítico y Toma de Decisiones"
+},
+{
+text:"Me siento responsable de construir mi propio proyecto de vida.",
+dimension:"Autonomía y Futuro"
+},
+{
+text:"Participo de manera constructiva en conversaciones grupales.",
+dimension:"Comunicación y Relaciones Sociales"
+},
+{
+text:"Persisto en mis tareas incluso cuando requieren esfuerzo adicional.",
+dimension:"Autogestión y Responsabilidad"
+},
+{
+text:"Aprendo de mis errores para afrontar mejor situaciones futuras.",
+dimension:"Inteligencia Emocional y Resiliencia"
+},
+{
+text:"Reflexiono sobre la información recibida antes de aceptarla como verdadera.",
+dimension:"Pensamiento Crítico y Toma de Decisiones"
+},
+{
+text:"Tomo decisiones que favorecen mis metas de largo plazo.",
+dimension:"Autonomía y Futuro"
+},
+
+// --- 6 NUEVAS PREGUNTAS: RASGOS Y PERFIL DE PERSONALIDAD ---
+{
+text:"Me considero una persona mayormente extrovertida, que recarga energías interactuando con otros.",
+dimension:"Rasgos y Perfil de Personalidad",
+trait:"Extroversión"
+},
+{
+text:"Prefiero seguir rutinas estructuradas y entornos estables en lugar de cambios drásticos de última hora.",
+dimension:"Rasgos y Perfil de Personalidad",
+trait:"Preferencia por la Estructura"
+},
+{
+text:"Ante los problemas académicos o laborales, tiendo a guiarme más por la lógica fría que por la empatía emocional.",
+dimension:"Rasgos y Perfil de Personalidad",
+trait:"Racionalidad sobre Emotividad"
+},
+{
+text:"Tengo una alta apertura mental hacia nuevas ideas, artes, culturas y formas diferentes de ver el mundo.",
+dimension:"Rasgos y Perfil de Personalidad",
+trait:"Apertura a la Experiencia"
+},
+{
+text:"Suelo experimentar un alto nivel de autocrítica o preocupación constante por el futuro y el perfeccionismo.",
+dimension:"Rasgos y Perfil de Personalidad",
+trait:"Tendencia a la Autocrítica"
+},
+{
+text:"Tengo una fuerte inclinación competitiva y busco sobresalir en las actividades individuales o colectivas en las que participo.",
+dimension:"Rasgos y Perfil de Personalidad",
+trait:"Orientación al Logro Competitivo"
+}
 ];
+
+/* =====================================================
+   CLAVE INTERNA DE CORRECCIÓN
+===================================================== */
 
 const dimensions = [
 "Comunicación y Relaciones Sociales",
@@ -341,156 +532,225 @@ const dimensions = [
 ];
 
 const recommendationsMap = {
-"Comunicación y Relaciones Sociales": "Durante la próxima semana, inicia voluntariamente una conversación breve con una persona distinta cada día y registra cómo te sentiste.",
-"Autogestión y Responsabilidad": "Utiliza una agenda o aplicación para planificar tus tareas diarias y revisa al final del día cuáles lograste completar.",
-"Inteligencia Emocional y Resiliencia": "Dedica cinco minutos al finalizar cada jornada para identificar una emoción importante del día y anotar cómo la gestionaste.",
-"Pensamiento Crítico y Toma de Decisiones": "Antes de tomar una decisión importante, identifica al menos dos alternativas y anota una ventaja y una desventaja de cada una.",
-"Autonomía y Futuro": "Define una meta concreta para los próximos tres meses y establece tres acciones específicas que realizarás para acercarte a ella."
+"Comunicación y Relaciones Sociales":
+"Durante la próxima semana, inicia voluntariamente una conversación breve con una persona distinta cada día y registra cómo te sentiste.",
+
+"Autogestión y Responsabilidad":
+"Utiliza una agenda o aplicación para planificar tus tareas diarias y revisa al final del día cuáles lograste completar.",
+
+"Inteligencia Emocional y Resiliencia":
+"Dedica cinco minutos al finalizar cada jornada para identificar una emoción importante del día y anotar cómo la gestionaste.",
+
+"Pensamiento Crítico y Toma de Decisiones":
+"Antes de tomar una decisión importante, identifica al menos dos alternativas y anota una ventaja y una desventaja de cada una.",
+
+"Autonomía y Futuro":
+"Define una meta concreta para los próximos tres meses y establece tres acciones específicas que realizarás para acercarte a ella."
 };
 
-let globalData = {}; // Para guardar resultados y usarlos en el PDF
+/* =====================================================
+   RENDERIZAR PREGUNTAS
+===================================================== */
 
-/* RENDERIZAR PREGUNTAS */
 const container = document.getElementById("questions");
+
 questions.forEach((q,index)=>{
-    let html = `
-    <div class="question">
-    <p>${index+1}. ${q.text}</p>
-    <div class="options">
-    ${[1,2,3,4,5].map(v=>`
-    <label><input type="radio" name="q${index}" value="${v}"> ${["Nunca","Rara vez","A veces","Frecuentemente","Siempre"][v-1]}</label>
-    `).join("")}
-    </div>
-    </div>`;
-    container.innerHTML += html;
+
+let html = `
+<div class="question">
+<p>${index+1}. ${q.text}</p>
+
+<div class="options">
+${[1,2,3,4,5].map(v=>`
+<label>
+<input type="radio" name="q${index}" value="${v}">
+${["Nunca","Rara vez","A veces","Frecuentemente","Siempre"][v-1]}
+</label>
+`).join("")}
+</div>
+</div>
+`;
+
+container.innerHTML += html;
 });
 
+/* =====================================================
+   INTERPRETACIÓN DE COMPETENCIAS
+===================================================== */
+
 function interpretation(percent){
-    if(percent < 50) return "Bajo desarrollo";
-    else if(percent < 75) return "Desarrollo medio";
-    else return "Desarrollo alto";
-}
-
-function calculateResults(){
-    const error = document.getElementById("error");
-    error.innerHTML="";
-    let responses=[];
-
-    for(let i=0;i<questions.length;i++){
-        let selected=document.querySelector(`input[name="q${i}"]:checked`);
-        if(!selected){
-            error.innerHTML="Por favor responda todas las afirmaciones antes de obtener los resultados.";
-            return;
-        }
-        responses.push(parseInt(selected.value));
-    }
-
-    let student=document.getElementById("studentName").value.trim() || "Estudiante";
-    let scores={};
-    dimensions.forEach(d=>scores[d]=0);
-    responses.forEach((value,index)=>{
-        scores[questions[index].dimension]+=value;
-    });
-
-    let total=responses.reduce((a,b)=>a+b,0);
-    const maxTotal=150;
-    const globalPercent=Math.round((total/maxTotal)*100);
-
-    document.getElementById("studentResult").innerHTML= `Resultados de: ${student}`;
-    document.getElementById("globalPercent").innerHTML= `${globalPercent}% de desempeño global`;
-    document.getElementById("globalBar").style.width=globalPercent+"%";
-
-    let areas=[];
-    dimensions.forEach(dim=>{
-        let score=scores[dim];
-        let percent=Math.round((score/30)*100);
-        areas.push({ dimension:dim, score, percent, interpretation: interpretation(percent) });
-    });
-
-    areas.sort((a,b)=>b.percent-a.percent);
-    const areasContainer=document.getElementById("areasContainer");
-    areasContainer.innerHTML="";
-    areas.forEach(area=>{
-        areasContainer.innerHTML+=`
-        <div class="area">
-            <div class="area-header"><span>${area.dimension}</span><span>${area.percent}%</span></div>
-            <div class="bar-container"><div class="bar" style="width:${area.percent}%"></div></div>
-            <div class="interpretation">Puntaje: ${area.score}/30 · ${area.interpretation}</div>
-        </div>`;
-    });
-
-    let weakest = [...areas].sort((a,b)=>a.percent-b.percent).slice(0,2);
-    let recHTML="";
-    let recommendationsArr = [];
-    weakest.forEach(item=>{
-        let text = recommendationsMap[item.dimension];
-        recHTML += `<li><strong>${item.dimension}:</strong> ${text}</li>`;
-        recommendationsArr.push({ dim: item.dimension, text: text });
-    });
-    document.getElementById("recommendationsList").innerHTML=recHTML;
-
-    // Guardar en global para PDF
-    globalData = { student, globalPercent, areas, recommendations: recommendationsArr };
-
-    document.getElementById("results").style.display="block";
-    window.scrollTo({ top:document.getElementById("results").offsetTop-20, behavior:"smooth" });
+if(percent < 50){ return "Bajo desarrollo"; }
+else if(percent < 75){ return "Desarrollo medio"; }
+else{ return "Desarrollo alto"; }
 }
 
 /* =====================================================
-   FUNCIÓN PARA DESCARGAR PDF
+   INTERPRETACIÓN DE RASGOS DE PERSONALIDAD (SIN %)
 ===================================================== */
-async function downloadPDF() {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    const margin = 20;
-    let y = 20;
+function interpretPersonalityTrait(trait, value) {
+    const traitsDescriptions = {
+        "Extroversión": {
+            alta: "Muestra una marcada tendencia extrovertida, lo que puede facilitar liderazgos naturales y fluidez en dinámicas colaborativas complejas.",
+            baja: "Muestra una tendencia hacia la introversión, prefiriendo el trabajo reflexivo, independiente o en entornos más calmos."
+        },
+        "Preferencia por la Estructura": {
+            alta: "Tiene una alta preferencia por el orden y la estructura. Esto favorece la planificación minuciosa pero requiere cuidar la flexibilidad ante imprevistos.",
+            baja: "Es adaptable y cómodo en entornos dinámicos y cambiantes, aunque debe cuidar la consistencia organizativa."
+        },
+        "Racionalidad sobre Emotividad": {
+            alta: "Enfoque predominantemente lógico y objetivo para resolver problemas, ideal para decisiones estratégicas, buscando balancear la sensibilidad interpersonal.",
+            baja: "Toma de decisiones guiada fuertemente por la empatía, el impacto humano y los valores colectivos."
+        },
+        "Apertura a la Experiencia": {
+            alta: "Posee una alta curiosidad intelectual y creatividad, rasgos idóneos para la innovación y la asimilación de conceptos novedosos.",
+            baja: "Enfoque práctico y pragmático centrado en metodologías ya probadas y de utilidad inmediata."
+        },
+        "Tendencia a la Autocrítica": {
+            alta: "Nivel elevado de exigencia personal y sensibilidad interna, lo cual impulsa la calidad pero requiere monitorear los niveles de estrés.",
+            baja: "Estabilidad en la autopercepción y seguridad ante las críticas constructivas del entorno académico o laboral."
+        },
+        "Orientación al Logro Competitivo": {
+            alta: "Orientación clara hacia la superación de metas, el éxito individual y la excelencia; es un motor valioso buscando un balance constructivo con el trabajo en equipo.",
+            baja: "Enfoque centrado en la colaboración armónica intrínseca, priorizando el bienestar colectivo por sobre la rivalidad."
+        }
+    };
 
-    // Título
-    doc.setFontSize(18);
-    doc.setTextColor(29, 78, 137);
-    doc.text("Reporte de Evaluación Diagnóstica", margin, y);
-    
-    y += 15;
-    doc.setFontSize(12);
-    doc.setTextColor(0, 0, 0);
-    doc.setFont(undefined, 'bold');
-    doc.text(`Estudiante: ${globalData.student}`, margin, y);
-    
-    y += 10;
-    doc.setFont(undefined, 'normal');
-    doc.text(`Desempeño Global: ${globalData.globalPercent}%`, margin, y);
+    if (value >= 4) {
+        return traitsDescriptions[trait].alta;
+    } else if (value <= 2) {
+        return traitsDescriptions[trait].baja;
+    } else {
+        return `Muestra un perfil equilibrado y moderado en cuanto a su ${trait.toLowerCase()}, adaptándose según los requerimientos contextuales.`;
+    }
+}
 
-    y += 15;
-    doc.setFont(undefined, 'bold');
-    doc.text("Resultados por Área:", margin, y);
-    y += 8;
+/* =====================================================
+   CÁLCULO Y GENERACIÓN DE RESULTADOS
+===================================================== */
 
-    doc.setFont(undefined, 'normal');
-    globalData.areas.forEach(area => {
-        doc.text(`${area.dimension}: ${area.percent}% (${area.interpretation})`, margin + 5, y);
-        y += 7;
-    });
+function calculateResults(){
 
-    y += 10;
-    doc.setFont(undefined, 'bold');
-    doc.text("Recomendaciones Personalizadas:", margin, y);
-    y += 8;
+const error = document.getElementById("error");
+error.innerHTML="";
 
-    doc.setFont(undefined, 'normal');
-    globalData.recommendations.forEach(rec => {
-        let text = `${rec.dim}: ${rec.text}`;
-        // Dividir texto largo para que no se salga del PDF
-        let lines = doc.splitTextToSize(text, 170);
-        doc.text(lines, margin + 5, y);
-        y += (lines.length * 7);
-    });
+let responses=[];
 
-    y += 10;
-    doc.setFontSize(10);
-    doc.setFont(undefined, 'italic');
-    doc.text("Documento generado automáticamente.", margin, y);
+for(let i=0;i<questions.length;i++){
+    let selected=document.querySelector(`input[name="q${i}"]:checked`);
+    if(!selected){
+        error.innerHTML="Por favor responda todas las afirmaciones antes de obtener los resultados.";
+        return;
+    }
+    responses.push(parseInt(selected.value));
+}
 
-    doc.save(`Reporte_${globalData.student.replace(/ /g, "_")}.pdf`);
+let student=document.getElementById("studentName").value.trim();
+if(student===""){
+    student="Estudiante Anónimo";
+}
+
+// Inicializar puntajes para las competencias de vida estándar
+let scores={};
+dimensions.forEach(d=>scores[d]=0);
+
+// Guardar los rasgos de personalidad separados
+let personalityResults = [];
+
+responses.forEach((value,index)=>{
+    let q = questions[index];
+    if(q.dimension === "Rasgos y Perfil de Personalidad") {
+        personalityResults.push({ trait: q.trait, value: value });
+    } else {
+        scores[q.dimension] += value;
+    }
+});
+
+// Cálculo global (Sólo las 30 preguntas de competencias básicas)
+let total = 0;
+dimensions.forEach(d => total += scores[d]);
+const maxTotal=150; 
+const globalPercent=Math.round((total/maxTotal)*100);
+
+// Renderizado de Datos del Alumno e Historial
+document.getElementById("studentResult").innerHTML= `Resultados de Evaluación · Estudiante: ${student}`;
+document.getElementById("globalPercent").innerHTML= `${globalPercent}% de desempeño global en competencias`;
+
+const globalBar=document.getElementById("globalBar");
+globalBar.style.width=globalPercent+"%";
+
+// Procesar Competencias
+let areas=[];
+dimensions.forEach(dim=>{
+    let score=scores[dim];
+    let max=30;
+    let percent=Math.round((score/max)*100);
+    areas.push({ dimension:dim, score, percent });
+});
+
+areas.sort((a,b)=>b.percent-a.percent);
+
+const areasContainer=document.getElementById("areasContainer");
+areasContainer.innerHTML="";
+
+areas.forEach(area=>{
+    areasContainer.innerHTML+=`
+    <div class="area">
+        <div class="area-header">
+            <span>${area.dimension}</span>
+            <span>${area.percent}%</span>
+        </div>
+        <div class="bar-container">
+            <div class="bar" style="width:${area.percent}%"></div>
+        </div>
+        <div class="interpretation">
+            Puntaje: ${area.score}/30 · ${interpretation(area.percent)}
+        </div>
+    </div>
+    `;
+});
+
+// Renderizar Sección de Rasgos de Personalidad (Sin números ni barras)
+const personalityContainer = document.getElementById("personalityContainer");
+personalityContainer.innerHTML = "";
+personalityResults.forEach(item => {
+    personalityContainer.innerHTML += `
+    <div class="personality-item">
+        <strong>• ${item.trait}:</strong> ${interpretPersonalityTrait(item.trait, item.value)}
+    </div>
+    `;
+});
+
+/* Recomendaciones Personalizadas */
+let weakest = [...areas]
+    .sort((a,b)=>a.percent-b.percent)
+    .slice(0,2);
+
+let recHTML="";
+weakest.forEach(item=>{
+    recHTML += `<li style="margin-bottom:10px; list-style-type: square; margin-left:20px;"><strong>${item.dimension}:</strong> ${recommendationsMap[item.dimension]}</li>`;
+});
+document.getElementById("recommendationsList").innerHTML=recHTML;
+
+/* Mensaje motivacional */
+let motivation=document.getElementById("motivation");
+if(globalPercent<50){
+    motivation.className="message encouragement";
+    motivation.innerHTML="Este resultado no define tus capacidades. Las competencias para la vida se desarrollan con práctica y experiencia. Cada pequeño avance fortalece tus habilidades para enfrentar nuevos desafíos.";
+}else{
+    motivation.className="message positive";
+    motivation.innerHTML="Tu evaluación muestra una base positiva para enfrentar desafíos académicos y personales. Continúa fortaleciendo tus competencias mediante experiencias, reflexión y aprendizaje constante.";
+}
+
+// Mostrar tarjeta de resultados
+document.getElementById("results").style.display="block";
+
+// Modificación del título de la ventana para que al guardar en PDF tenga un nombre estructurado
+document.title = "Reporte_Evaluacion_Competencias_" + student.replace(/ /g, "_");
+
+window.scrollTo({
+    top:document.getElementById("results").offsetTop-20,
+    behavior:"smooth"
+});
 }
 </script>
 
