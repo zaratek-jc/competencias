@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluación Diagnóstica de Competencias para la Vida</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+/* ==========================
+   ESTILOS GENERALES
+========================== */
+*{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+}
+
+body{
+    font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background:linear-gradient(135deg,#eaf4ff,#f6fbff);
+    padding:30px 15px;
+    color:#333;
+}
+
+.container{
+    max-width:1100px;
+    margin:auto;
+}
+
+.card{
+    background:#fff;
+    border-radius:18px;
+    padding:30px;
+    box-shadow:0 10px 30px rgba(0,0,0,.08);
+}
+
+h1{
+    text-align:center;
+    color:#1d4e89;
+    margin-bottom:10px;
+}
+
+.subtitle{
+    text-align:center;
+    color:#666;
+    margin-bottom:25px;
+}
+
+label{
+    font-weight:600;
+}
+
+input[type=text]{
+    width:100%;
+    padding:12px;
+    margin-top:8px;
+    margin-bottom:25px;
+    border:1px solid #d7d7d7;
+    border-radius:10px;
+    font-size:15px;
+}
+
+.instructions{
+    background:#eef7ff;
+    border-left:5px solid #4b93ff;
+    padding:15px;
+    border-radius:10px;
+    margin-bottom:25px;
+}
+
+.question{
+    background:#fafafa;
+    border:1px solid #ececec;
+    border-radius:12px;
+    padding:16px;
+    margin-bottom:14px;
+}
+
+.question p{
+    margin-bottom:10px;
+    font-weight:600;
+}
+
+.options{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.options label{
+    background:#fff;
+    border:1px solid #dcdcdc;
+    border-radius:8px;
+    padding:8px 12px;
+    cursor:pointer;
+    font-weight:500;
+    transition:.25s;
+}
+
+.options label:hover{
+    background:#f1f7ff;
+}
+
+button{
+    width:100%;
+    border:none;
+    background:#2f80ed;
+    color:white;
+    font-size:18px;
+    padding:15px;
+    border-radius:12px;
+    cursor:pointer;
+    margin-top:20px;
+    transition:.3s;
+}
+
+button:hover{
+    background:#1e67c7;
+}
+
+.btn-download {
+    background: #27ae60;
+    margin-top: 15px;
+}
+
+.btn-download:hover {
+    background: #219150;
+}
+
+#error{
+    margin-top:20px;
+    color:#d62828;
+    font-weight:600;
+    text-align:center;
+}
+
+#results{
+    display:none;
+    margin-top:35px;
+}
+
+.result-card{
+    background:#f8fbff;
+    border-radius:15px;
+    padding:25px;
+    border:1px solid #dbeaff;
+}
+
+.student-name{
+    font-size:20px;
+    font-weight:700;
+    color:#1d4e89;
+    margin-bottom:15px;
+}
+
+.global-bar-container,
+.bar-container{
+    background:#e6e6e6;
+    border-radius:50px;
+    overflow:hidden;
+    height:26px;
+    margin-top:8px;
+}
+
+.global-bar,
+.bar{
+    height:100%;
+    width:0;
+    transition:1s ease;
+}
+
+.global-bar{
+    background:linear-gradient(90deg,#2ecc71,#27ae60);
+}
+
+.bar{
+    background:linear-gradient(90deg,#4b93ff,#2563eb);
+}
+
+.area{
+    margin-top:20px;
+}
+
+.area-header{
+    display:flex;
+    justify-content:space-between;
+    font-weight:700;
+}
+
+.interpretation{
+    margin-top:6px;
+    font-size:14px;
+    color:#555;
+}
+
+.recommendations{
+    margin-top:25px;
+    background:#fff8e8;
+    padding:18px;
+    border-radius:12px;
+    border-left:5px solid #f7b731;
+}
+
+.message{
+    margin-top:20px;
+    padding:18px;
+    border-radius:12px;
+    font-weight:600;
+}
+
+.positive{
+    background:#e9f8ef;
+    color:#1d7a42;
+}
+
+.encouragement{
+    background:#fff1f1;
+    color:#b23a48;
+}
+
+.summary{
+    margin-bottom:20px;
+}
+
+@media(max-width:768px){
+    .options{
+        flex-direction:column;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div class="card">
+
+<h1>Evaluación Diagnóstica de Competencias para la Vida</h1>
+
+<p class="subtitle">
+Instrumento de autoevaluación para estudiantes de enseñanza media y educación superior inicial.
+</p>
+
+<label>Nombre del estudiante</label>
+<input type="text" id="studentName" placeholder="Ingrese su nombre">
+
+<div class="instructions">
+<strong>Instrucciones:</strong><br>
+Lea cada afirmación y seleccione la alternativa que mejor represente su comportamiento habitual.
+<br><br>
+1 = Nunca &nbsp;&nbsp;
+2 = Rara vez &nbsp;&nbsp;
+3 = A veces &nbsp;&nbsp;
+4 = Frecuentemente &nbsp;&nbsp;
+5 = Siempre
+</div>
+
+<div id="questions"></div>
+
+<button onclick="calculateResults()">Obtener Resultados</button>
+
+<div id="error"></div>
+
+<div id="results">
+    <div class="result-card">
+
+        <div class="student-name" id="studentResult"></div>
+
+        <div class="summary">
+            <strong>Desempeño Global</strong>
+            <div class="global-bar-container">
+                <div class="global-bar" id="globalBar"></div>
+            </div>
+            <div id="globalPercent" style="margin-top:8px;font-weight:700;"></div>
+        </div>
+
+        <div id="areasContainer"></div>
+
+        <div class="recommendations">
+            <h3>Recomendaciones Personalizadas</h3>
+            <ul id="recommendationsList"></ul>
+        </div>
+
+        <div id="motivation"></div>
+
+        <button class="btn-download" onclick="downloadPDF()">Descargar Reporte en PDF</button>
+
+    </div>
+</div>
+
+</div>
+</div>
+
+<script>
+
+/* =====================================================
+   BANCO DE PREGUNTAS (30)
+===================================================== */
+
+const questions = [
+{ text:"Expreso mis ideas de manera clara cuando participo en clases o trabajos grupales.", dimension:"Comunicación y Relaciones Sociales" },
+{ text:"Organizo mis tareas para cumplir con los plazos establecidos.", dimension:"Autogestión y Responsabilidad" },
+{ text:"Cuando enfrento una dificultad, mantengo la calma para buscar soluciones.", dimension:"Inteligencia Emocional y Resiliencia" },
+{ text:"Analizo distintas opciones antes de tomar decisiones importantes.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
+{ text:"Tengo metas personales o académicas definidas para los próximos años.", dimension:"Autonomía y Futuro" },
+{ text:"Escucho con atención cuando otras personas expresan sus opiniones.", dimension:"Comunicación y Relaciones Sociales" },
+{ text:"Cumplo los compromisos que asumo en actividades académicas o personales.", dimension:"Autogestión y Responsabilidad" },
+{ text:"Reconozco cómo me siento y puedo identificar las causas de mis emociones.", dimension:"Inteligencia Emocional y Resiliencia" },
+{ text:"Busco información confiable antes de formar una opinión sobre un tema.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
+{ text:"Tomo iniciativas para avanzar hacia mis objetivos sin esperar que otros me lo indiquen.", dimension:"Autonomía y Futuro" },
+{ text:"Me relaciono de forma respetuosa con personas que piensan diferente a mí.", dimension:"Comunicación y Relaciones Sociales" },
+{ text:"Planifico mi tiempo para equilibrar estudio, descanso y otras actividades.", dimension:"Autogestión y Responsabilidad" },
+{ text:"Me recupero relativamente rápido después de una experiencia frustrante.", dimension:"Inteligencia Emocional y Resiliencia" },
+{ text:"Evalúo las consecuencias posibles de mis decisiones antes de actuar.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
+{ text:"Busco oportunidades para aprender habilidades útiles para mi futuro.", dimension:"Autonomía y Futuro" },
+{ text:"Puedo pedir ayuda de manera adecuada cuando la necesito.", dimension:"Comunicación y Relaciones Sociales" },
+{ text:"Mantengo hábitos que favorecen mi rendimiento académico o personal.", dimension:"Autogestión y Responsabilidad" },
+{ text:"Soy capaz de adaptarme cuando ocurren cambios inesperados.", dimension:"Inteligencia Emocional y Resiliencia" },
+{ text:"Comparo diferentes puntos de vista antes de llegar a una conclusión.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
+{ text:"Investigo opciones de estudio, formación o trabajo que podrían interesarme.", dimension:"Autonomía y Futuro" },
+{ text:"Colaboro activamente cuando trabajo en equipo.", dimension:"Comunicación y Relaciones Sociales" },
+{ text:"Reviso mis responsabilidades para asegurarme de no olvidar tareas importantes.", dimension:"Autogestión y Responsabilidad" },
+{ text:"Manejo mis emociones sin reaccionar impulsivamente en la mayoría de las situaciones.", dimension:"Inteligencia Emocional y Resiliencia" },
+{ text:"Identifico posibles errores o debilidades en una idea o propuesta.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
+{ text:"Me siento responsable de construir mi propio proyecto de vida.", dimension:"Autonomía y Futuro" },
+{ text:"Participo de manera constructiva en conversaciones grupales.", dimension:"Comunicación y Relaciones Sociales" },
+{ text:"Persisto en mis tareas incluso cuando requieren esfuerzo adicional.", dimension:"Autogestión y Responsabilidad" },
+{ text:"Aprendo de mis errores para afrontar mejor situaciones futuras.", dimension:"Inteligencia Emocional y Resiliencia" },
+{ text:"Reflexiono sobre la información recibida antes de aceptarla como verdadera.", dimension:"Pensamiento Crítico y Toma de Decisiones" },
+{ text:"Tomo decisiones que favorecen mis metas de largo plazo.", dimension:"Autonomía y Futuro" }
+];
+
+const dimensions = [
+"Comunicación y Relaciones Sociales",
+"Autogestión y Responsabilidad",
+"Inteligencia Emocional y Resiliencia",
+"Pensamiento Crítico y Toma de Decisiones",
+"Autonomía y Futuro"
+];
+
+const recommendationsMap = {
+"Comunicación y Relaciones Sociales": "Durante la próxima semana, inicia voluntariamente una conversación breve con una persona distinta cada día y registra cómo te sentiste.",
+"Autogestión y Responsabilidad": "Utiliza una agenda o aplicación para planificar tus tareas diarias y revisa al final del día cuáles lograste completar.",
+"Inteligencia Emocional y Resiliencia": "Dedica cinco minutos al finalizar cada jornada para identificar una emoción importante del día y anotar cómo la gestionaste.",
+"Pensamiento Crítico y Toma de Decisiones": "Antes de tomar una decisión importante, identifica al menos dos alternativas y anota una ventaja y una desventaja de cada una.",
+"Autonomía y Futuro": "Define una meta concreta para los próximos tres meses y establece tres acciones específicas que realizarás para acercarte a ella."
+};
+
+let globalData = {}; // Para guardar resultados y usarlos en el PDF
+
+/* RENDERIZAR PREGUNTAS */
+const container = document.getElementById("questions");
+questions.forEach((q,index)=>{
+    let html = `
+    <div class="question">
+    <p>${index+1}. ${q.text}</p>
+    <div class="options">
+    ${[1,2,3,4,5].map(v=>`
+    <label><input type="radio" name="q${index}" value="${v}"> ${["Nunca","Rara vez","A veces","Frecuentemente","Siempre"][v-1]}</label>
+    `).join("")}
+    </div>
+    </div>`;
+    container.innerHTML += html;
+});
+
+function interpretation(percent){
+    if(percent < 50) return "Bajo desarrollo";
+    else if(percent < 75) return "Desarrollo medio";
+    else return "Desarrollo alto";
+}
+
+function calculateResults(){
+    const error = document.getElementById("error");
+    error.innerHTML="";
+    let responses=[];
+
+    for(let i=0;i<questions.length;i++){
+        let selected=document.querySelector(`input[name="q${i}"]:checked`);
+        if(!selected){
+            error.innerHTML="Por favor responda todas las afirmaciones antes de obtener los resultados.";
+            return;
+        }
+        responses.push(parseInt(selected.value));
+    }
+
+    let student=document.getElementById("studentName").value.trim() || "Estudiante";
+    let scores={};
+    dimensions.forEach(d=>scores[d]=0);
+    responses.forEach((value,index)=>{
+        scores[questions[index].dimension]+=value;
+    });
+
+    let total=responses.reduce((a,b)=>a+b,0);
+    const maxTotal=150;
+    const globalPercent=Math.round((total/maxTotal)*100);
+
+    document.getElementById("studentResult").innerHTML= `Resultados de: ${student}`;
+    document.getElementById("globalPercent").innerHTML= `${globalPercent}% de desempeño global`;
+    document.getElementById("globalBar").style.width=globalPercent+"%";
+
+    let areas=[];
+    dimensions.forEach(dim=>{
+        let score=scores[dim];
+        let percent=Math.round((score/30)*100);
+        areas.push({ dimension:dim, score, percent, interpretation: interpretation(percent) });
+    });
+
+    areas.sort((a,b)=>b.percent-a.percent);
+    const areasContainer=document.getElementById("areasContainer");
+    areasContainer.innerHTML="";
+    areas.forEach(area=>{
+        areasContainer.innerHTML+=`
+        <div class="area">
+            <div class="area-header"><span>${area.dimension}</span><span>${area.percent}%</span></div>
+            <div class="bar-container"><div class="bar" style="width:${area.percent}%"></div></div>
+            <div class="interpretation">Puntaje: ${area.score}/30 · ${area.interpretation}</div>
+        </div>`;
+    });
+
+    let weakest = [...areas].sort((a,b)=>a.percent-b.percent).slice(0,2);
+    let recHTML="";
+    let recommendationsArr = [];
+    weakest.forEach(item=>{
+        let text = recommendationsMap[item.dimension];
+        recHTML += `<li><strong>${item.dimension}:</strong> ${text}</li>`;
+        recommendationsArr.push({ dim: item.dimension, text: text });
+    });
+    document.getElementById("recommendationsList").innerHTML=recHTML;
+
+    // Guardar en global para PDF
+    globalData = { student, globalPercent, areas, recommendations: recommendationsArr };
+
+    document.getElementById("results").style.display="block";
+    window.scrollTo({ top:document.getElementById("results").offsetTop-20, behavior:"smooth" });
+}
+
+/* =====================================================
+   FUNCIÓN PARA DESCARGAR PDF
+===================================================== */
+async function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const margin = 20;
+    let y = 20;
+
+    // Título
+    doc.setFontSize(18);
+    doc.setTextColor(29, 78, 137);
+    doc.text("Reporte de Evaluación Diagnóstica", margin, y);
+    
+    y += 15;
+    doc.setFontSize(12);
+    doc.setTextColor(0, 0, 0);
+    doc.setFont(undefined, 'bold');
+    doc.text(`Estudiante: ${globalData.student}`, margin, y);
+    
+    y += 10;
+    doc.setFont(undefined, 'normal');
+    doc.text(`Desempeño Global: ${globalData.globalPercent}%`, margin, y);
+
+    y += 15;
+    doc.setFont(undefined, 'bold');
+    doc.text("Resultados por Área:", margin, y);
+    y += 8;
+
+    doc.setFont(undefined, 'normal');
+    globalData.areas.forEach(area => {
+        doc.text(`${area.dimension}: ${area.percent}% (${area.interpretation})`, margin + 5, y);
+        y += 7;
+    });
+
+    y += 10;
+    doc.setFont(undefined, 'bold');
+    doc.text("Recomendaciones Personalizadas:", margin, y);
+    y += 8;
+
+    doc.setFont(undefined, 'normal');
+    globalData.recommendations.forEach(rec => {
+        let text = `${rec.dim}: ${rec.text}`;
+        // Dividir texto largo para que no se salga del PDF
+        let lines = doc.splitTextToSize(text, 170);
+        doc.text(lines, margin + 5, y);
+        y += (lines.length * 7);
+    });
+
+    y += 10;
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'italic');
+    doc.text("Documento generado automáticamente.", margin, y);
+
+    doc.save(`Reporte_${globalData.student.replace(/ /g, "_")}.pdf`);
+}
+</script>
+
+</body>
+</html>
